@@ -3,9 +3,9 @@ import UpdateFormMenu from "@/components/forms/update-form-menu";
 import { fetchMenuById } from "@/actions/menu";
 
 interface PageProps {
-  searchParams: {
+  searchParams: Promise<{
     id?: string;
-  };
+  }>;
 }
 
 const UpdateMenuPage = async ({
@@ -25,8 +25,10 @@ const UpdateMenuPage = async ({
   }
 
   return (
-    <main className="flex-1 p-10 overflow-y-auto">
-      <UpdateFormMenu menu={menu} />
+    <main className="min-h-screen w-full flex-1 overflow-x-hidden overflow-y-auto px-3 py-5 sm:px-5 sm:py-6 md:px-8 md:py-8 lg:px-10 lg:py-10">
+      <div className="mx-auto w-full max-w-7xl">
+        <UpdateFormMenu menu={menu} />
+      </div>
     </main>
   );
 };

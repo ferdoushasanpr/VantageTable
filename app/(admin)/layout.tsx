@@ -13,9 +13,18 @@ export default function AdminLayout({
   const isLoginPage = pathname === "/login";
 
   return (
-    <div className="flex min-h-screen bg-[#120F08] text-[#E0D7C6] font-work">
+    <div className="flex min-h-screen w-full overflow-x-hidden bg-[#120F08] font-work text-[#E0D7C6]">
       {!isLoginPage && <Sidebar />}
-      {children}
+
+      <main
+        className={`
+          min-w-0 flex-1
+          w-full
+          ${!isLoginPage ? "min-h-screen" : ""}
+        `}
+      >
+        {children}
+      </main>
     </div>
   );
 }

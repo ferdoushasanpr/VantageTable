@@ -19,60 +19,79 @@ import Link from "next/link";
 const ReservationsPage = async ({
   searchParams,
 }: {
-  searchParams: { sort?: string };
+  searchParams: Promise<{ sort?: string }>;
 }): Promise<React.ReactNode> => {
   const resolvedParams = await searchParams;
   const sortOption = resolvedParams.sort || "newest";
+
   const reservations = await getAllReservations(
     sortOption as "newest" | "oldest",
   );
 
   return (
-    <main className="flex-1 p-10 flex flex-col">
-      <header className="flex justify-between items-start mb-8">
+    <main className="flex-1 min-w-0 w-full p-4 sm:p-6 lg:p-8 xl:p-10 flex flex-col overflow-x-hidden">
+
+      {/* Header */}
+      <header className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-6 sm:mb-8">
         <div>
-          <h2 className="text-3xl font-bold text-white mb-1">Reservations</h2>
-          <p className="text-light">Manage and monitor all guest bookings.</p>
+          <h2 className="text-2xl sm:text-3xl font-bold text-white mb-1">
+            Reservations
+          </h2>
+          <p className="text-light text-sm sm:text-base">
+            Manage and monitor all guest bookings.
+          </p>
         </div>
       </header>
 
-      <div className="flex items-center justify-end mb-8">
-        <div className="flex gap-3">
-          <div className="relative">
-            <Search
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-light"
-              size={18}
-            />
-            <input
-              type="text"
-              placeholder="Search customer, phone or status..."
-              className="bg-[#1D1912] border border-[#2A2419] rounded-xl py-2.5 pl-12 pr-4 w-80 text-sm focus:outline-none focus:border-[#F5A623] transition-colors"
-            />
-          </div>
-          <button className="bg-[#1D1912] text-[#E0D7C6] border border-[#2A2419] px-4 py-2 rounded-xl text-sm flex items-center gap-2 hover:border-[#F5A623] transition-colors">
-            <Filter size={16} /> Filter
+      {/* Search, Filter & Sort */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-end gap-3 mb-6 sm:mb-8">
+
+        {/* Search */}
+        <div className="relative w-full lg:w-80">
+          <Search
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-light"
+            size={18}
+          />
+          <input
+            type="text"
+            placeholder="Search customer, phone or status..."
+            className="bg-[#1D1912] border border-[#2A2419] rounded-xl py-3 pl-12 pr-4 w-full text-sm text-white focus:outline-none focus:border-[#F5A623] transition-colors"
+          />
+        </div>
+
+        {/* Filter and Sort */}
+        <div className="grid grid-cols-2 sm:flex gap-3 w-full lg:w-auto">
+
+          <button className="bg-[#1D1912] text-[#E0D7C6] border border-[#2A2419] px-3 sm:px-4 py-3 rounded-xl text-sm flex items-center justify-center gap-2 hover:border-[#F5A623] transition-colors">
+            <Filter size={16} />
+            Filter
           </button>
+
           <div className="relative group">
-            <button className="bg-[#1D1912] text-[#E0D7C6] border border-[#2A2419] px-4 py-2 rounded-xl text-sm flex items-center gap-2 hover:border-[#F5A623] transition-colors">
-              Sort by Date <ChevronDown size={16} />
+            <button className="bg-[#1D1912] text-[#E0D7C6] border border-[#2A2419] px-3 sm:px-4 py-3 rounded-xl text-sm flex items-center justify-center gap-2 hover:border-[#F5A623] transition-colors w-full whitespace-nowrap">
+              Sort by Date
+              <ChevronDown size={16} />
             </button>
-            <div className="hidden group-hover:block absolute right-0 mt-2 w-48 bg-[#1D1912] border border-[#2A2419] rounded-xl shadow-xl z-50 overflow-hidden separation-y division-[#2A2419]">
+
+            <div className="hidden group-hover:block group-focus-within:block absolute right-0 mt-2 w-48 bg-[#1D1912] border border-[#2A2419] rounded-xl shadow-xl z-50 overflow-hidden">
               <div className="py-1">
                 <Link
                   href="?sort=newest"
-                  className="w-full block text-left px-4 py-2.5 text-sm text-[#E0D7C6] hover:bg-[#2A2419] hover:text-[#F5A623] transition-colors"
+                  className="block px-4 py-2.5 text-sm text-[#E0D7C6] hover:bg-[#2A2419] hover:text-[#F5A623] transition-colors"
                 >
                   Newest First
                 </Link>
+
                 <Link
                   href="?sort=oldest"
-                  className="w-full block text-left px-4 py-2.5 text-sm text-[#E0D7C6] hover:bg-[#2A2419] hover:text-[#F5A623] transition-colors"
+                  className="block px-4 py-2.5 text-sm text-[#E0D7C6] hover:bg-[#2A2419] hover:text-[#F5A623] transition-colors"
                 >
                   Oldest First
                 </Link>
+
                 <Link
                   href="?sort=recent"
-                  className="w-full block text-left px-4 py-2.5 text-sm text-[#E0D7C6] hover:bg-[#2A2419] hover:text-[#F5A623] transition-colors"
+                  className="block px-4 py-2.5 text-sm text-[#E0D7C6] hover:bg-[#2A2419] hover:text-[#F5A623] transition-colors"
                 >
                   Most Recent Activity
                 </Link>
@@ -82,71 +101,126 @@ const ReservationsPage = async ({
         </div>
       </div>
 
-      <div className="bg-[#1D1912] rounded-3xl border border-[#2A2419] overflow-hidden flex flex-col flex-1 justify-between shadow-2xl mb-8">
-        <table className="w-full text-left">
-          <thead>
-            <tr className="border-b border-[#2A2419] text-white text-[11px] uppercase tracking-widest font-bold">
-              <th className="px-8 py-5">Customer Name</th>
-              <th className="px-8 py-5">Phone</th>
-              <th className="px-8 py-5">Date</th>
-              <th className="px-8 py-5">Time</th>
-              <th className="px-8 py-5">Guests</th>
-              <th className="px-8 py-5">Status</th>
-              <th className="px-8 py-5 text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#2A2419]">
-            {reservations.map((res: Reservation) => (
-              <tr
-                key={res.id}
-                className="hover:bg-[#231F16] transition-colors group"
-              >
-                <td className="px-8 py-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-[#2A2419] flex items-center justify-center text-primary text-xs font-bold border border-[#332D21]">
-                      {getNameInitial(res.name)}
-                    </div>
-                    <span className="font-bold text-white text-sm">
-                      {res.name}
-                    </span>
-                  </div>
-                </td>
-                <td className="px-8 py-4 text-sm text-light">{res.phone}</td>
-                <td className="px-8 py-4 text-sm text-light">
-                  {new Date(res.date).toLocaleString()}
-                </td>
-                <td className="px-8 py-4 text-sm text-light">{res.time}</td>
-                <td className="px-8 py-4">
-                  <div className="flex items-center gap-2 text-sm text-light">
-                    <Users size={14} className="text-light" /> {res.guests}
-                  </div>
-                </td>
-                <td className="px-8 py-4">
-                  <StatusBadge type={res.status} />
-                </td>
-                <td className="px-8 py-4 text-right">
-                  <div className="flex justify-end gap-3 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <EditButton id={res.id} />
-                    <DeleteButton id={res.id} item="reservation" />
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {/* Reservations Table */}
+      <div className="bg-[#1D1912] rounded-2xl sm:rounded-3xl border border-[#2A2419] flex flex-col shadow-2xl mb-8 min-w-0">
 
-        <div className="p-6 flex justify-between items-center border-t border-[#2A2419] bg-[#1D1912]/50">
-          <p className="text-xs text-light">
+        {/* Horizontal scroll on smaller devices */}
+        <div className="w-full overflow-x-auto rounded-t-2xl sm:rounded-t-3xl">
+          <table className="w-full min-w-[850px] text-left">
+
+            <thead>
+              <tr className="border-b border-[#2A2419] text-white text-[11px] uppercase tracking-widest font-bold">
+                <th className="px-4 sm:px-6 lg:px-8 py-5 whitespace-nowrap">
+                  Customer Name
+                </th>
+                <th className="px-4 sm:px-6 lg:px-8 py-5 whitespace-nowrap">
+                  Phone
+                </th>
+                <th className="px-4 sm:px-6 lg:px-8 py-5 whitespace-nowrap">
+                  Date
+                </th>
+                <th className="px-4 sm:px-6 lg:px-8 py-5 whitespace-nowrap">
+                  Time
+                </th>
+                <th className="px-4 sm:px-6 lg:px-8 py-5 whitespace-nowrap">
+                  Guests
+                </th>
+                <th className="px-4 sm:px-6 lg:px-8 py-5 whitespace-nowrap">
+                  Status
+                </th>
+                <th className="px-4 sm:px-6 lg:px-8 py-5 text-right whitespace-nowrap">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-[#2A2419]">
+              {reservations.map((res: Reservation) => (
+                <tr
+                  key={res.id}
+                  className="hover:bg-[#231F16] transition-colors group"
+                >
+                  <td className="px-4 sm:px-6 lg:px-8 py-4 whitespace-nowrap">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 shrink-0 rounded-full bg-[#2A2419] flex items-center justify-center text-primary text-xs font-bold border border-[#332D21]">
+                        {getNameInitial(res.name)}
+                      </div>
+
+                      <span className="font-bold text-white text-sm">
+                        {res.name}
+                      </span>
+                    </div>
+                  </td>
+
+                  <td className="px-4 sm:px-6 lg:px-8 py-4 text-sm text-light whitespace-nowrap">
+                    {res.phone}
+                  </td>
+
+                  <td className="px-4 sm:px-6 lg:px-8 py-4 text-sm text-light whitespace-nowrap">
+                    {new Date(res.date).toLocaleDateString()}
+                  </td>
+
+                  <td className="px-4 sm:px-6 lg:px-8 py-4 text-sm text-light whitespace-nowrap">
+                    {res.time}
+                  </td>
+
+                  <td className="px-4 sm:px-6 lg:px-8 py-4 whitespace-nowrap">
+                    <div className="flex items-center gap-2 text-sm text-light">
+                      <Users size={14} />
+                      {res.guests}
+                    </div>
+                  </td>
+
+                  <td className="px-4 sm:px-6 lg:px-8 py-4 whitespace-nowrap">
+                    <StatusBadge type={res.status} />
+                  </td>
+
+                  <td className="px-4 sm:px-6 lg:px-8 py-4 text-right whitespace-nowrap">
+                    <div className="flex justify-end gap-3 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                      <EditButton id={res.id} />
+                      <DeleteButton id={res.id} item="reservation" />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+
+              {reservations.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="px-4 py-12 text-center text-light text-sm"
+                  >
+                    No reservations found.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        <div className="p-4 sm:p-6 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 border-t border-[#2A2419] bg-[#1D1912]/50 rounded-b-2xl sm:rounded-b-3xl">
+
+          <p className="text-xs text-light text-center sm:text-left">
             Showing 1 to 5 of 42 reservations
           </p>
-          <div className="flex items-center gap-2">
-            <button className="p-2 rounded-full hover:bg-[#231F16] text-light">
+
+          <div className="flex items-center justify-center gap-1 sm:gap-2">
+            <button
+              aria-label="Previous page"
+              className="p-2 rounded-full hover:bg-[#231F16] text-light transition-colors"
+            >
               <ChevronLeft size={18} />
             </button>
+
             <PageButton active>1</PageButton>
             <PageButton>2</PageButton>
             <PageButton>3</PageButton>
-            <button className="p-2 rounded-full hover:bg-[#231F16] text-light">
+
+            <button
+              aria-label="Next page"
+              className="p-2 rounded-full hover:bg-[#231F16] text-light transition-colors"
+            >
               <ChevronRight size={18} />
             </button>
           </div>
