@@ -12,6 +12,7 @@ export default function MenuClient({
   menuItems,
 }: MenuClientProps): React.ReactNode {
   const [activeCategory, setActiveCategory] = useState("All");
+
   const categories = ["All", "Main Course", "Appetizers", "Desserts"];
 
   const filteredItems =
@@ -20,25 +21,31 @@ export default function MenuClient({
       : menuItems.filter((item: Menuitem) => item.cat === activeCategory);
 
   return (
-    <div className="bg-dark text-white px-6 py-24">
-      <div className="max-w-6xl mx-auto">
-        <div className="text-center mb-12">
-          <p className="text-primary uppercase tracking-[0.2em] text-sm font-bold mb-3">
+    <section className="min-h-screen bg-dark text-white px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+      <div className="mx-auto w-full max-w-6xl">
+
+        {/* Header */}
+        <div className="mb-10 text-center sm:mb-12">
+          <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-primary sm:text-sm">
             Discover Our Flavors
           </p>
-          <h1 className="text-2xl md:text-4xl font-bold mb-10">
+
+          <h1 className="mb-8 text-3xl font-bold sm:text-4xl md:text-5xl">
             Culinary Menu
           </h1>
 
-          <div className="flex flex-wrap justify-center gap-4">
+          {/* Category Filters */}
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 md:gap-4">
             {categories.map((cat) => (
               <button
                 key={cat}
+                type="button"
                 onClick={() => setActiveCategory(cat)}
-                className={`px-8 py-2 rounded-full border transition-all duration-300 ${
+                aria-pressed={activeCategory === cat}
+                className={`rounded-full border px-4 py-2 text-xs font-medium transition-all duration-300 sm:px-6 sm:py-2.5 sm:text-sm md:px-8 ${
                   activeCategory === cat
-                    ? "bg-primary text-black border-primary font-bold"
-                    : "bg-transparent border-gray-800 text-gray-300 hover:border-gray-600"
+                    ? "border-primary bg-primary font-bold text-black"
+                    : "border-gray-800 bg-transparent text-gray-300 hover:border-primary hover:text-primary"
                 }`}
               >
                 {cat}
@@ -47,27 +54,45 @@ export default function MenuClient({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-16 gap-y-12 mt-16">
-          {filteredItems.map((item: Menuitem) => (
-            <div key={item.id} className="group border-b border-gray-900 pb-8">
-              <div className="flex justify-between items-baseline mb-2">
-                <Link href={`/menu/${item.slug}`}>
-                  <h3 className="text-xl font-bold flex items-center gap-2">
-                    {item.name}
-                    <span className="w-2 h-2 rounded-full bg-primary/40 inline-block"></span>
-                  </h3>
-                </Link>
-                <span className="text-primary font-bold text-md">
-                  {item.price}
-                </span>
-              </div>
-              <p className="text-gray-400 text-sm font-light leading-relaxed">
-                {item.desc}
+        {/* Menu Items */}
+        <div className="mt-10 grid grid-cols-1 gap-x-10 gap-y-8 sm:mt-14 sm:grid-cols-2 sm:gap-x-8 sm:gap-y-10 lg:gap-x-16 lg:gap-y-12">
+          {filteredItems.length > 0 ? (
+            filteredItems.map((item: Menuitem) => (
+              <article
+                key={item.id}
+                className="group min-w-0 border-b border-gray-900 pb-6 sm:pb-8"
+              >
+                <div className="mb-2 flex items-start justify-between gap-3">
+                  <Link
+                    href={`/menu/${item.slug}`}
+                    className="min-w-0"
+                  >
+                    <h3 className="flex items-center gap-2 text-base font-bold transition-colors duration-300 group-hover:text-primary sm:text-lg md:text-xl">
+                      <span className="break-words">{item.name}</span>
+                      <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary/40" />
+                    </h3>
+                  </Link>
+
+                  <span className="shrink-0 whitespace-nowrap text-sm font-bold text-primary sm:text-base md:text-lg">
+                    {item.price}
+                  </span>
+                </div>
+
+                <p className="text-sm font-light leading-7 text-gray-400 sm:text-[15px]">
+                  {item.desc}
+                </p>
+              </article>
+            ))
+          ) : (
+            <div className="col-span-full py-12 text-center">
+              <p className="text-sm text-gray-400 sm:text-base">
+                No menu items available in this category.
               </p>
             </div>
-          ))}
+          )}
         </div>
+
       </div>
-    </div>
+    </section>
   );
 }
