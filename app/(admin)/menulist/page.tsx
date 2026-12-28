@@ -8,11 +8,13 @@ import {
 } from "lucide-react";
 import FilterTab from "@/components/filtertab";
 import PageButton from "@/components/pagebutton";
-import { fetchMenu, getCountFoods } from "@/actions/menu";
+import { fetchPaginatedMenu, getCountFoods } from "@/actions/menu";
 import Image from "next/image";
 import Link from "next/link";
 import { Menuitem } from "@/types/menu";
 import DeleteButton from "@/components/buttons/delete-button";
+
+const ITEMS_PER_PAGE = 6;
 
 const FILTER_OPTIONS = [
   { label: "All Menu", value: "all" },
@@ -23,9 +25,63 @@ const FILTER_OPTIONS = [
   { label: "Specialties", value: "Specialties" },
 ] as const;
 
+const getPageNumbers = (
+  currentPage: number,
+  totalPages: number,
+): Array<number | "ellipsis"> => {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, index) => index + 1);
+  }
+
+  if (currentPage <= 4) {
+    return [1, 2, 3, 4, 5, "ellipsis", totalPages];
+  }
+
+  if (currentPage >= totalPages - 3) {
+    return [
+      1,
+      "ellipsis",
+      totalPages - 4,
+      totalPages - 3,
+      totalPages - 2,
+      totalPages - 1,
+      totalPages,
+    ];
+  }
+
+  return [
+    1,
+    "ellipsis",
+    currentPage - 1,
+    currentPage,
+    currentPage + 1,
+    "ellipsis",
+    totalPages,
+  ];
+};
+
+const buildMenulistHref = (
+  category: string | undefined,
+  page: number,
+): string => {
+  const params = new URLSearchParams();
+
+  if (category) {
+    params.set("category", category);
+  }
+
+  if (page > 1) {
+    params.set("page", String(page));
+  }
+
+  const query = params.toString();
+  return query ? `/menulist?${query}` : "/menulist";
+};
+
 interface MenulistPageProps {
   searchParams: Promise<{
     category?: string | string[];
+    page?: string | string[];
   }>;
 }
 
@@ -48,10 +104,39 @@ const MenulistPage = async ({
       ? "mains"
       : normalizedCategory;
 
-  const [menuItems, totalFoods] = await Promise.all([
-    fetchMenu(isAllCategory ? undefined : trimmedCategory),
+  const rawPage = Array.isArray(resolvedParams.page)
+    ? resolvedParams.page[0]
+    : resolvedParams.page;
+  const parsedPage = Number.parseInt(rawPage ?? "1", 10);
+  const requestedPage =
+    Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+
+  const categoryParam = isAllCategory ? undefined : trimmedCategory;
+
+  const [paginatedMenu, totalFoods] = await Promise.all([
+    fetchPaginatedMenu({
+      category: categoryParam,
+      page: requestedPage,
+      pageSize: ITEMS_PER_PAGE,
+    }),
     getCountFoods(),
   ]);
+
+  const {
+    items: menuItems,
+    totalCount,
+    totalPages,
+    currentPage,
+  } = paginatedMenu;
+  const pageNumbers = getPageNumbers(currentPage, totalPages);
+  const startItem =
+    totalCount === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
+  const endItem =
+    totalCount === 0
+      ? 0
+      : (currentPage - 1) * ITEMS_PER_PAGE + menuItems.length;
+  const hasPreviousPage = currentPage > 1;
+  const hasNextPage = currentPage < totalPages;
 
   return (
     <main className="flex-1 min-w-0 w-full p-4 sm:p-6 lg:p-8 xl:p-10 flex flex-col">
@@ -232,38 +317,74 @@ const MenulistPage = async ({
         <footer className="mt-auto p-4 sm:p-6 border-t border-[#2A2419] flex flex-col sm:flex-row justify-between items-center gap-4 bg-[#1D1912]">
 
           <p className="text-xs text-light text-center sm:text-left whitespace-nowrap">
-            {isAllCategory
-              ? `Showing ${menuItems.length === 0 ? 0 : 1} to ${menuItems.length} of ${totalFoods} items`
-              : `Showing ${menuItems.length} of ${totalFoods} items`}
+            {totalCount === 0
+              ? isAllCategory
+                ? "Showing 0 items"
+                : `Showing 0 of ${totalFoods} items`
+              : `Showing ${startItem} to ${endItem} of ${totalCount} items`}
           </p>
 
-          <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto max-w-full">
+          <nav
+            aria-label="Menu pagination"
+            className="flex items-center gap-1 sm:gap-2 overflow-x-auto max-w-full"
+          >
+            {hasPreviousPage ? (
+              <Link
+                href={buildMenulistHref(categoryParam, currentPage - 1)}
+                aria-label="Previous page"
+                className="p-2 rounded-full hover:bg-[#231F16] text-light hover:text-white transition-colors shrink-0"
+              >
+                <ChevronLeft size={18} />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled
+                aria-label="Previous page"
+                className="p-2 rounded-full text-light/40 cursor-not-allowed shrink-0"
+              >
+                <ChevronLeft size={18} />
+              </button>
+            )}
 
-            <button
-              aria-label="Previous page"
-              className="p-2 rounded-full hover:bg-[#231F16] text-light shrink-0"
-            >
-              <ChevronLeft size={18} />
-            </button>
+            {pageNumbers.map((page, index) =>
+              page === "ellipsis" ? (
+                <span
+                  key={`ellipsis-${index}`}
+                  className="text-light px-1 sm:px-2 text-sm select-none"
+                >
+                  ...
+                </span>
+              ) : (
+                <PageButton
+                  key={page}
+                  href={buildMenulistHref(categoryParam, page)}
+                  active={page === currentPage}
+                >
+                  {page}
+                </PageButton>
+              ),
+            )}
 
-            <PageButton active>1</PageButton>
-            <PageButton>2</PageButton>
-            <PageButton>3</PageButton>
-
-            <span className="text-light px-1 sm:px-2 text-sm">
-              ...
-            </span>
-
-            <PageButton>32</PageButton>
-
-            <button
-              aria-label="Next page"
-              className="p-2 rounded-full hover:bg-[#231F16] text-light shrink-0"
-            >
-              <ChevronRight size={18} />
-            </button>
-
-          </div>
+            {hasNextPage ? (
+              <Link
+                href={buildMenulistHref(categoryParam, currentPage + 1)}
+                aria-label="Next page"
+                className="p-2 rounded-full hover:bg-[#231F16] text-light hover:text-white transition-colors shrink-0"
+              >
+                <ChevronRight size={18} />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled
+                aria-label="Next page"
+                className="p-2 rounded-full text-light/40 cursor-not-allowed shrink-0"
+              >
+                <ChevronRight size={18} />
+              </button>
+            )}
+          </nav>
         </footer>
       </div>
     </main>

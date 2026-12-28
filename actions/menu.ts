@@ -1,5 +1,6 @@
 "use server";
 
+import { Prisma } from "@/app/generated/prisma/client";
 import { deleteImage, uploadImage } from "@/lib/cloudinary";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -172,7 +173,9 @@ const CATEGORY_FILTER_MAP: Record<string, string[]> = {
   specialties: ["Specialties"],
 };
 
-export const fetchMenu = async (category?: string) => {
+const buildCategoryWhere = (
+  category?: string,
+): Prisma.FoodWhereInput | undefined => {
   const trimmedCategory = category?.trim();
   const normalizedCategory = trimmedCategory?.toLowerCase();
 
@@ -182,26 +185,62 @@ export const fetchMenu = async (category?: string) => {
     normalizedCategory === "all" ||
     normalizedCategory === "all menu"
   ) {
-    return prisma.food.findMany();
+    return undefined;
   }
 
   const mappedCategories = CATEGORY_FILTER_MAP[normalizedCategory];
 
   if (mappedCategories) {
-    return prisma.food.findMany({
-      where: {
-        OR: mappedCategories.map((cat) => ({
-          cat: { equals: cat, mode: "insensitive" },
-        })),
-      },
-    });
+    return {
+      OR: mappedCategories.map((cat) => ({
+        cat: { equals: cat, mode: "insensitive" },
+      })),
+    };
   }
 
-  return prisma.food.findMany({
-    where: {
-      cat: { equals: trimmedCategory, mode: "insensitive" },
-    },
+  return {
+    cat: { equals: trimmedCategory, mode: "insensitive" },
+  };
+};
+
+export const fetchMenu = async (category?: string) => {
+  const where = buildCategoryWhere(category);
+
+  return prisma.food.findMany({ where });
+};
+
+export const fetchPaginatedMenu = async ({
+  category,
+  page = 1,
+  pageSize = 6,
+}: {
+  category?: string;
+  page?: number;
+  pageSize?: number;
+}) => {
+  const where = buildCategoryWhere(category);
+  const safePageSize =
+    Number.isFinite(pageSize) && pageSize > 0 ? Math.floor(pageSize) : 6;
+  const totalCount = await prisma.food.count({ where });
+  const totalPages = Math.max(1, Math.ceil(totalCount / safePageSize));
+  const safePage =
+    Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
+  const currentPage = Math.min(safePage, totalPages);
+
+  const items = await prisma.food.findMany({
+    where,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: (currentPage - 1) * safePageSize,
+    take: safePageSize,
   });
+
+  return {
+    items,
+    totalCount,
+    totalPages,
+    currentPage,
+    pageSize: safePageSize,
+  };
 };
 
 export const fetchMenuBySlug = async (slug: string) => {
