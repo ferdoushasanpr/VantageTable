@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import {
   Search,
   Plus,
@@ -7,6 +7,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import FilterTab from "@/components/filtertab";
+import MenuSearch from "@/components/menu/menu-search";
 import PageButton from "@/components/pagebutton";
 import { fetchPaginatedMenu, getCountFoods } from "@/actions/menu";
 import Image from "next/image";
@@ -63,11 +64,16 @@ const getPageNumbers = (
 const buildMenulistHref = (
   category: string | undefined,
   page: number,
+  search: string | undefined,
 ): string => {
   const params = new URLSearchParams();
 
   if (category) {
     params.set("category", category);
+  }
+
+  if (search) {
+    params.set("q", search);
   }
 
   if (page > 1) {
@@ -82,6 +88,7 @@ interface MenulistPageProps {
   searchParams: Promise<{
     category?: string | string[];
     page?: string | string[];
+    q?: string | string[];
   }>;
 }
 
@@ -104,6 +111,12 @@ const MenulistPage = async ({
       ? "mains"
       : normalizedCategory;
 
+  const rawQuery = Array.isArray(resolvedParams.q)
+    ? resolvedParams.q[0]
+    : resolvedParams.q;
+  const trimmedQuery = rawQuery?.trim() ?? "";
+  const searchParam = trimmedQuery || undefined;
+
   const rawPage = Array.isArray(resolvedParams.page)
     ? resolvedParams.page[0]
     : resolvedParams.page;
@@ -112,10 +125,12 @@ const MenulistPage = async ({
     Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
 
   const categoryParam = isAllCategory ? undefined : trimmedCategory;
+  const isFiltered = Boolean(categoryParam || searchParam);
 
   const [paginatedMenu, totalFoods] = await Promise.all([
     fetchPaginatedMenu({
       category: categoryParam,
+      search: searchParam,
       page: requestedPage,
       pageSize: ITEMS_PER_PAGE,
     }),
@@ -158,18 +173,26 @@ const MenulistPage = async ({
         {/* Search and Add Button */}
         <div className="flex flex-col sm:flex-row gap-3 w-full xl:w-auto">
 
-          <div className="relative w-full sm:flex-1 xl:w-72">
-            <Search
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-light"
-              size={18}
-            />
-
-            <input
-              type="text"
-              placeholder="Search menu items..."
-              className="bg-[#1D1912] border border-[#2A2419] rounded-xl py-3 pl-12 pr-4 w-full text-sm text-white focus:outline-none focus:border-[#F5A623] transition-colors"
-            />
-          </div>
+          <Suspense
+            fallback={
+              <div className="relative w-full sm:flex-1 xl:w-72">
+                <Search
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-light"
+                  size={18}
+                  aria-hidden="true"
+                />
+                <input
+                  type="search"
+                  defaultValue={trimmedQuery}
+                  placeholder="Search menu items..."
+                  aria-label="Search menu items"
+                  className="bg-[#1D1912] border border-[#2A2419] rounded-xl py-3 pl-12 pr-10 w-full text-sm text-white focus:outline-none focus:border-[#F5A623] transition-colors"
+                />
+              </div>
+            }
+          >
+            <MenuSearch initialQuery={trimmedQuery} />
+          </Suspense>
 
           <Link
             href="/addmenu"
@@ -185,10 +208,11 @@ const MenulistPage = async ({
       <div className="flex gap-3 mb-6 sm:mb-8 overflow-x-auto pb-2 scrollbar-hide">
         {FILTER_OPTIONS.map((option) => {
           const isActive = activeFilterValue === option.value.toLowerCase();
-          const href =
-            option.value === "all"
-              ? "/menulist"
-              : `/menulist?category=${encodeURIComponent(option.value)}`;
+          const href = buildMenulistHref(
+            option.value === "all" ? undefined : option.value,
+            1,
+            searchParam,
+          );
 
           return (
             <div key={option.value} className="shrink-0">
@@ -303,9 +327,13 @@ const MenulistPage = async ({
                     colSpan={6}
                     className="px-5 sm:px-8 py-12 text-center text-light text-sm"
                   >
-                    {isAllCategory
-                      ? "No menu items found."
-                      : `No menu items found in "${trimmedCategory}".`}
+                    {categoryParam && searchParam
+                      ? `No menu items found in "${categoryParam}" matching "${searchParam}".`
+                      : searchParam
+                        ? `No menu items found matching "${searchParam}".`
+                        : categoryParam
+                          ? `No menu items found in "${categoryParam}".`
+                          : "No menu items found."}
                   </td>
                 </tr>
               )}
@@ -318,9 +346,9 @@ const MenulistPage = async ({
 
           <p className="text-xs text-light text-center sm:text-left whitespace-nowrap">
             {totalCount === 0
-              ? isAllCategory
-                ? "Showing 0 items"
-                : `Showing 0 of ${totalFoods} items`
+              ? isFiltered
+                ? `Showing 0 of ${totalFoods} items`
+                : "Showing 0 items"
               : `Showing ${startItem} to ${endItem} of ${totalCount} items`}
           </p>
 
@@ -330,7 +358,11 @@ const MenulistPage = async ({
           >
             {hasPreviousPage ? (
               <Link
-                href={buildMenulistHref(categoryParam, currentPage - 1)}
+                href={buildMenulistHref(
+                  categoryParam,
+                  currentPage - 1,
+                  searchParam,
+                )}
                 aria-label="Previous page"
                 className="p-2 rounded-full hover:bg-[#231F16] text-light hover:text-white transition-colors shrink-0"
               >
@@ -358,7 +390,7 @@ const MenulistPage = async ({
               ) : (
                 <PageButton
                   key={page}
-                  href={buildMenulistHref(categoryParam, page)}
+                  href={buildMenulistHref(categoryParam, page, searchParam)}
                   active={page === currentPage}
                 >
                   {page}
@@ -368,7 +400,11 @@ const MenulistPage = async ({
 
             {hasNextPage ? (
               <Link
-                href={buildMenulistHref(categoryParam, currentPage + 1)}
+                href={buildMenulistHref(
+                  categoryParam,
+                  currentPage + 1,
+                  searchParam,
+                )}
                 aria-label="Next page"
                 className="p-2 rounded-full hover:bg-[#231F16] text-light hover:text-white transition-colors shrink-0"
               >

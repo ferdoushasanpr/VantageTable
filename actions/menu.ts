@@ -173,52 +173,72 @@ const CATEGORY_FILTER_MAP: Record<string, string[]> = {
   specialties: ["Specialties"],
 };
 
-const buildCategoryWhere = (
+const buildMenuWhere = (
   category?: string,
+  search?: string,
 ): Prisma.FoodWhereInput | undefined => {
+  const conditions: Prisma.FoodWhereInput[] = [];
   const trimmedCategory = category?.trim();
   const normalizedCategory = trimmedCategory?.toLowerCase();
 
   if (
-    !trimmedCategory ||
-    !normalizedCategory ||
-    normalizedCategory === "all" ||
-    normalizedCategory === "all menu"
+    trimmedCategory &&
+    normalizedCategory &&
+    normalizedCategory !== "all" &&
+    normalizedCategory !== "all menu"
   ) {
+    const mappedCategories = CATEGORY_FILTER_MAP[normalizedCategory];
+
+    if (mappedCategories) {
+      conditions.push({
+        OR: mappedCategories.map((cat) => ({
+          cat: { equals: cat, mode: "insensitive" },
+        })),
+      });
+    } else {
+      conditions.push({
+        cat: { equals: trimmedCategory, mode: "insensitive" },
+      });
+    }
+  }
+
+  const trimmedSearch = search?.trim();
+
+  if (trimmedSearch) {
+    conditions.push({
+      OR: [
+        { name: { contains: trimmedSearch, mode: "insensitive" } },
+        { desc: { contains: trimmedSearch, mode: "insensitive" } },
+        { cat: { contains: trimmedSearch, mode: "insensitive" } },
+      ],
+    });
+  }
+
+  if (conditions.length === 0) {
     return undefined;
   }
 
-  const mappedCategories = CATEGORY_FILTER_MAP[normalizedCategory];
-
-  if (mappedCategories) {
-    return {
-      OR: mappedCategories.map((cat) => ({
-        cat: { equals: cat, mode: "insensitive" },
-      })),
-    };
-  }
-
-  return {
-    cat: { equals: trimmedCategory, mode: "insensitive" },
-  };
+  return conditions.length === 1 ? conditions[0] : { AND: conditions };
 };
 
-export const fetchMenu = async (category?: string) => {
-  const where = buildCategoryWhere(category);
+export const fetchMenu = async (category?: string, search?: string) => {
+  const where = buildMenuWhere(category, search);
 
   return prisma.food.findMany({ where });
 };
 
 export const fetchPaginatedMenu = async ({
   category,
+  search,
   page = 1,
   pageSize = 6,
 }: {
   category?: string;
+  search?: string;
   page?: number;
   pageSize?: number;
 }) => {
-  const where = buildCategoryWhere(category);
+  const where = buildMenuWhere(category, search);
   const safePageSize =
     Number.isFinite(pageSize) && pageSize > 0 ? Math.floor(pageSize) : 6;
   const totalCount = await prisma.food.count({ where });
