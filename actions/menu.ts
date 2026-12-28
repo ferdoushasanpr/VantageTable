@@ -163,10 +163,45 @@ export const updateMenuHandler = async (formData: FormData) => {
   redirect("/menulist");
 };
 
-export const fetchMenu = async () => {
-  const menus = await prisma.food.findMany();
+const CATEGORY_FILTER_MAP: Record<string, string[]> = {
+  appetizers: ["Appetizers"],
+  mains: ["Main Course", "Mains"],
+  "main course": ["Main Course", "Mains"],
+  desserts: ["Desserts"],
+  drinks: ["Drinks"],
+  specialties: ["Specialties"],
+};
 
-  return menus;
+export const fetchMenu = async (category?: string) => {
+  const trimmedCategory = category?.trim();
+  const normalizedCategory = trimmedCategory?.toLowerCase();
+
+  if (
+    !trimmedCategory ||
+    !normalizedCategory ||
+    normalizedCategory === "all" ||
+    normalizedCategory === "all menu"
+  ) {
+    return prisma.food.findMany();
+  }
+
+  const mappedCategories = CATEGORY_FILTER_MAP[normalizedCategory];
+
+  if (mappedCategories) {
+    return prisma.food.findMany({
+      where: {
+        OR: mappedCategories.map((cat) => ({
+          cat: { equals: cat, mode: "insensitive" },
+        })),
+      },
+    });
+  }
+
+  return prisma.food.findMany({
+    where: {
+      cat: { equals: trimmedCategory, mode: "insensitive" },
+    },
+  });
 };
 
 export const fetchMenuBySlug = async (slug: string) => {

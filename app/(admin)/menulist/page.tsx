@@ -14,9 +14,44 @@ import Link from "next/link";
 import { Menuitem } from "@/types/menu";
 import DeleteButton from "@/components/buttons/delete-button";
 
-const MenulistPage = async (): Promise<React.ReactNode> => {
-  const menuItems = await fetchMenu();
-  const totalFoods = await getCountFoods();
+const FILTER_OPTIONS = [
+  { label: "All Menu", value: "all" },
+  { label: "Appetizers", value: "Appetizers" },
+  { label: "Mains", value: "Mains" },
+  { label: "Desserts", value: "Desserts" },
+  { label: "Drinks", value: "Drinks" },
+  { label: "Specialties", value: "Specialties" },
+] as const;
+
+interface MenulistPageProps {
+  searchParams: Promise<{
+    category?: string | string[];
+  }>;
+}
+
+const MenulistPage = async ({
+  searchParams,
+}: MenulistPageProps): Promise<React.ReactNode> => {
+  const resolvedParams = await searchParams;
+  const rawCategory = Array.isArray(resolvedParams.category)
+    ? resolvedParams.category[0]
+    : resolvedParams.category;
+  const trimmedCategory = rawCategory?.trim() ?? "";
+  const normalizedCategory = trimmedCategory.toLowerCase();
+  const isAllCategory =
+    !normalizedCategory ||
+    normalizedCategory === "all" ||
+    normalizedCategory === "all menu";
+  const activeFilterValue = isAllCategory
+    ? "all"
+    : normalizedCategory === "main course"
+      ? "mains"
+      : normalizedCategory;
+
+  const [menuItems, totalFoods] = await Promise.all([
+    fetchMenu(isAllCategory ? undefined : trimmedCategory),
+    getCountFoods(),
+  ]);
 
   return (
     <main className="flex-1 min-w-0 w-full p-4 sm:p-6 lg:p-8 xl:p-10 flex flex-col">
@@ -63,29 +98,19 @@ const MenulistPage = async (): Promise<React.ReactNode> => {
 
       {/* Category Filters */}
       <div className="flex gap-3 mb-6 sm:mb-8 overflow-x-auto pb-2 scrollbar-hide">
-        <div className="shrink-0">
-          <FilterTab label="All Menu" active />
-        </div>
+        {FILTER_OPTIONS.map((option) => {
+          const isActive = activeFilterValue === option.value.toLowerCase();
+          const href =
+            option.value === "all"
+              ? "/menulist"
+              : `/menulist?category=${encodeURIComponent(option.value)}`;
 
-        <div className="shrink-0">
-          <FilterTab label="Appetizers" />
-        </div>
-
-        <div className="shrink-0">
-          <FilterTab label="Mains" />
-        </div>
-
-        <div className="shrink-0">
-          <FilterTab label="Desserts" />
-        </div>
-
-        <div className="shrink-0">
-          <FilterTab label="Drinks" />
-        </div>
-
-        <div className="shrink-0">
-          <FilterTab label="Specialties" />
-        </div>
+          return (
+            <div key={option.value} className="shrink-0">
+              <FilterTab label={option.label} href={href} active={isActive} />
+            </div>
+          );
+        })}
       </div>
 
       {/* Table Container */}
@@ -186,6 +211,19 @@ const MenulistPage = async (): Promise<React.ReactNode> => {
                     </td>
                   </tr>
                 ))}
+
+              {menuItems.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="px-5 sm:px-8 py-12 text-center text-light text-sm"
+                  >
+                    {isAllCategory
+                      ? "No menu items found."
+                      : `No menu items found in "${trimmedCategory}".`}
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -194,7 +232,9 @@ const MenulistPage = async (): Promise<React.ReactNode> => {
         <footer className="mt-auto p-4 sm:p-6 border-t border-[#2A2419] flex flex-col sm:flex-row justify-between items-center gap-4 bg-[#1D1912]">
 
           <p className="text-xs text-light text-center sm:text-left whitespace-nowrap">
-            Showing 1 to {menuItems?.length ?? 0} of {totalFoods} items
+            {isAllCategory
+              ? `Showing ${menuItems.length === 0 ? 0 : 1} to ${menuItems.length} of ${totalFoods} items`
+              : `Showing ${menuItems.length} of ${totalFoods} items`}
           </p>
 
           <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto max-w-full">
