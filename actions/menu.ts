@@ -3,6 +3,7 @@
 import { Prisma } from "@/app/generated/prisma/client";
 import { deleteImage, uploadImage } from "@/lib/cloudinary";
 import { prisma } from "@/lib/prisma";
+import { MenuSortField, MenuSortOrder } from "@/types/menu";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import slugify from "slugify";
@@ -221,6 +222,27 @@ const buildMenuWhere = (
   return conditions.length === 1 ? conditions[0] : { AND: conditions };
 };
 
+const buildMenuOrderBy = (
+  sortBy: MenuSortField = "createdAt",
+  sortOrder: MenuSortOrder = "desc",
+): Prisma.FoodOrderByWithRelationInput[] => {
+  const safeOrder: MenuSortOrder = sortOrder === "asc" ? "asc" : "desc";
+
+  switch (sortBy) {
+    case "name":
+      return [{ name: safeOrder }, { id: safeOrder }];
+    case "cat":
+      return [{ cat: safeOrder }, { id: safeOrder }];
+    case "price":
+      return [{ price: safeOrder }, { id: safeOrder }];
+    case "status":
+      return [{ status: safeOrder }, { id: safeOrder }];
+    case "createdAt":
+    default:
+      return [{ createdAt: safeOrder }, { id: safeOrder }];
+  }
+};
+
 export const fetchMenu = async (category?: string, search?: string) => {
   const where = buildMenuWhere(category, search);
 
@@ -232,13 +254,18 @@ export const fetchPaginatedMenu = async ({
   search,
   page = 1,
   pageSize = 6,
+  sortBy = "createdAt",
+  sortOrder = "desc",
 }: {
   category?: string;
   search?: string;
   page?: number;
   pageSize?: number;
+  sortBy?: MenuSortField;
+  sortOrder?: MenuSortOrder;
 }) => {
   const where = buildMenuWhere(category, search);
+  const orderBy = buildMenuOrderBy(sortBy, sortOrder);
   const safePageSize =
     Number.isFinite(pageSize) && pageSize > 0 ? Math.floor(pageSize) : 6;
   const totalCount = await prisma.food.count({ where });
@@ -249,7 +276,7 @@ export const fetchPaginatedMenu = async ({
 
   const items = await prisma.food.findMany({
     where,
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    orderBy,
     skip: (currentPage - 1) * safePageSize,
     take: safePageSize,
   });

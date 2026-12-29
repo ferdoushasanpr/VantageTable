@@ -8,3 +8,6 @@ export type Menuitem = {
   image: string;
   status: boolean;
 };
+
+export type MenuSortField = "createdAt" | "name" | "cat" | "price" | "status";
+export type MenuSortOrder = "asc" | "desc";

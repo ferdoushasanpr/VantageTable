@@ -5,14 +5,18 @@ import {
   Edit2,
   ChevronLeft,
   ChevronRight,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
 } from "lucide-react";
 import FilterTab from "@/components/filtertab";
 import MenuSearch from "@/components/menu/menu-search";
+import MenuSort from "@/components/menu/menu-sort";
 import PageButton from "@/components/pagebutton";
 import { fetchPaginatedMenu, getCountFoods } from "@/actions/menu";
 import Image from "next/image";
 import Link from "next/link";
-import { Menuitem } from "@/types/menu";
+import { Menuitem, MenuSortField, MenuSortOrder } from "@/types/menu";
 import DeleteButton from "@/components/buttons/delete-button";
 
 const ITEMS_PER_PAGE = 6;
@@ -61,10 +65,41 @@ const getPageNumbers = (
   ];
 };
 
+const DEFAULT_SORT_FIELD: MenuSortField = "createdAt";
+const DEFAULT_SORT_ORDER: MenuSortOrder = "desc";
+
+const SORT_FIELD_MAP: Record<string, MenuSortField> = {
+  createdat: "createdAt",
+  name: "name",
+  cat: "cat",
+  price: "price",
+  status: "status",
+};
+
+const INITIAL_SORT_ORDER: Record<MenuSortField, MenuSortOrder> = {
+  createdAt: "desc",
+  name: "asc",
+  cat: "asc",
+  price: "asc",
+  status: "desc",
+};
+
+const SORTABLE_COLUMNS: ReadonlyArray<{
+  label: string;
+  field: Exclude<MenuSortField, "createdAt">;
+}> = [
+  { label: "Product Name", field: "name" },
+  { label: "Category", field: "cat" },
+  { label: "Price", field: "price" },
+  { label: "Status", field: "status" },
+];
+
 const buildMenulistHref = (
   category: string | undefined,
   page: number,
   search: string | undefined,
+  sortBy: MenuSortField = DEFAULT_SORT_FIELD,
+  sortOrder: MenuSortOrder = DEFAULT_SORT_ORDER,
 ): string => {
   const params = new URLSearchParams();
 
@@ -74,6 +109,11 @@ const buildMenulistHref = (
 
   if (search) {
     params.set("q", search);
+  }
+
+  if (sortBy !== DEFAULT_SORT_FIELD || sortOrder !== DEFAULT_SORT_ORDER) {
+    params.set("sort", sortBy);
+    params.set("order", sortOrder);
   }
 
   if (page > 1) {
@@ -89,6 +129,8 @@ interface MenulistPageProps {
     category?: string | string[];
     page?: string | string[];
     q?: string | string[];
+    sort?: string | string[];
+    order?: string | string[];
   }>;
 }
 
@@ -117,6 +159,22 @@ const MenulistPage = async ({
   const trimmedQuery = rawQuery?.trim() ?? "";
   const searchParam = trimmedQuery || undefined;
 
+  const rawSort = Array.isArray(resolvedParams.sort)
+    ? resolvedParams.sort[0]
+    : resolvedParams.sort;
+  const normalizedSort = rawSort?.trim().toLowerCase() ?? "";
+  const sortBy: MenuSortField =
+    SORT_FIELD_MAP[normalizedSort] ?? DEFAULT_SORT_FIELD;
+
+  const rawOrder = Array.isArray(resolvedParams.order)
+    ? resolvedParams.order[0]
+    : resolvedParams.order;
+  const normalizedOrder = rawOrder?.trim().toLowerCase() ?? "";
+  const sortOrder: MenuSortOrder =
+    normalizedOrder === "asc" || normalizedOrder === "desc"
+      ? normalizedOrder
+      : INITIAL_SORT_ORDER[sortBy];
+
   const rawPage = Array.isArray(resolvedParams.page)
     ? resolvedParams.page[0]
     : resolvedParams.page;
@@ -133,6 +191,8 @@ const MenulistPage = async ({
       search: searchParam,
       page: requestedPage,
       pageSize: ITEMS_PER_PAGE,
+      sortBy,
+      sortOrder,
     }),
     getCountFoods(),
   ]);
@@ -204,22 +264,37 @@ const MenulistPage = async ({
         </div>
       </header>
 
-      {/* Category Filters */}
-      <div className="flex gap-3 mb-6 sm:mb-8 overflow-x-auto pb-2 scrollbar-hide">
-        {FILTER_OPTIONS.map((option) => {
-          const isActive = activeFilterValue === option.value.toLowerCase();
-          const href = buildMenulistHref(
-            option.value === "all" ? undefined : option.value,
-            1,
-            searchParam,
-          );
+      {/* Category Filters & Sort */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4 mb-6 sm:mb-8">
+        <div className="flex gap-3 overflow-x-auto pb-2 lg:pb-0 scrollbar-hide">
+          {FILTER_OPTIONS.map((option) => {
+            const isActive = activeFilterValue === option.value.toLowerCase();
+            const href = buildMenulistHref(
+              option.value === "all" ? undefined : option.value,
+              1,
+              searchParam,
+              sortBy,
+              sortOrder,
+            );
 
-          return (
-            <div key={option.value} className="shrink-0">
-              <FilterTab label={option.label} href={href} active={isActive} />
-            </div>
-          );
-        })}
+            return (
+              <div key={option.value} className="shrink-0">
+                <FilterTab label={option.label} href={href} active={isActive} />
+              </div>
+            );
+          })}
+        </div>
+
+        <Suspense
+          fallback={
+            <div
+              aria-hidden="true"
+              className="w-full sm:w-56 h-[38px] sm:h-[42px] bg-[#1D1912] border border-[#2A2419] rounded-xl shrink-0"
+            />
+          }
+        >
+          <MenuSort sortBy={sortBy} sortOrder={sortOrder} />
+        </Suspense>
       </div>
 
       {/* Table Container */}
@@ -232,10 +307,58 @@ const MenulistPage = async ({
             <thead>
               <tr className="border-b border-[#2A2419] text-light text-[11px] uppercase tracking-widest font-bold">
                 <th className="px-5 sm:px-8 py-5">Image</th>
-                <th className="px-5 sm:px-8 py-5">Product Name</th>
-                <th className="px-5 sm:px-8 py-5">Category</th>
-                <th className="px-5 sm:px-8 py-5">Price</th>
-                <th className="px-5 sm:px-8 py-5">Status</th>
+                {SORTABLE_COLUMNS.map(({ label, field }) => {
+                  const isActive = sortBy === field;
+                  const nextOrder: MenuSortOrder = isActive
+                    ? sortOrder === "asc"
+                      ? "desc"
+                      : "asc"
+                    : INITIAL_SORT_ORDER[field];
+                  const href = buildMenulistHref(
+                    categoryParam,
+                    1,
+                    searchParam,
+                    field,
+                    nextOrder,
+                  );
+
+                  return (
+                    <th
+                      key={field}
+                      aria-sort={
+                        isActive
+                          ? sortOrder === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                      className="px-5 sm:px-8 py-5"
+                    >
+                      <Link
+                        href={href}
+                        aria-label={`Sort by ${label} ${nextOrder === "asc" ? "ascending" : "descending"}`}
+                        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1D1912] ${
+                          isActive ? "text-primary" : "text-light"
+                        }`}
+                      >
+                        <span>{label}</span>
+                        {isActive ? (
+                          sortOrder === "asc" ? (
+                            <ArrowUp size={13} aria-hidden="true" />
+                          ) : (
+                            <ArrowDown size={13} aria-hidden="true" />
+                          )
+                        ) : (
+                          <ArrowUpDown
+                            size={13}
+                            className="opacity-60"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </Link>
+                    </th>
+                  );
+                })}
                 <th className="px-5 sm:px-8 py-5 text-right">Actions</th>
               </tr>
             </thead>
@@ -362,6 +485,8 @@ const MenulistPage = async ({
                   categoryParam,
                   currentPage - 1,
                   searchParam,
+                  sortBy,
+                  sortOrder,
                 )}
                 aria-label="Previous page"
                 className="p-2 rounded-full hover:bg-[#231F16] text-light hover:text-white transition-colors shrink-0"
@@ -390,7 +515,13 @@ const MenulistPage = async ({
               ) : (
                 <PageButton
                   key={page}
-                  href={buildMenulistHref(categoryParam, page, searchParam)}
+                  href={buildMenulistHref(
+                    categoryParam,
+                    page,
+                    searchParam,
+                    sortBy,
+                    sortOrder,
+                  )}
                   active={page === currentPage}
                 >
                   {page}
@@ -404,6 +535,8 @@ const MenulistPage = async ({
                   categoryParam,
                   currentPage + 1,
                   searchParam,
+                  sortBy,
+                  sortOrder,
                 )}
                 aria-label="Next page"
                 className="p-2 rounded-full hover:bg-[#231F16] text-light hover:text-white transition-colors shrink-0"
