@@ -10,16 +10,54 @@ import {
 import PageButton from "@/components/pagebutton";
 import StatusBadge from "@/components/status-badge";
 import ReservationSearch from "@/components/reservation/reservation-search";
-import { getAllReservations } from "@/actions/reserve";
+import { getPaginatedReservations } from "@/actions/reserve";
 import { getNameInitial } from "@/utilities/nameInitial";
 import { Reservation } from "@/types/reservation";
 import EditButton from "@/components/buttons/edit-button";
 import DeleteButton from "@/components/buttons/delete-button";
 import Link from "next/link";
 
+const ITEMS_PER_PAGE = 6;
+
+const getPageNumbers = (
+  currentPage: number,
+  totalPages: number,
+): Array<number | "ellipsis"> => {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, index) => index + 1);
+  }
+
+  if (currentPage <= 4) {
+    return [1, 2, 3, 4, 5, "ellipsis", totalPages];
+  }
+
+  if (currentPage >= totalPages - 3) {
+    return [
+      1,
+      "ellipsis",
+      totalPages - 4,
+      totalPages - 3,
+      totalPages - 2,
+      totalPages - 1,
+      totalPages,
+    ];
+  }
+
+  return [
+    1,
+    "ellipsis",
+    currentPage - 1,
+    currentPage,
+    currentPage + 1,
+    "ellipsis",
+    totalPages,
+  ];
+};
+
 const buildReservationsHref = (
   sort: string,
   search: string | undefined,
+  page = 1,
 ): string => {
   const params = new URLSearchParams();
 
@@ -31,6 +69,10 @@ const buildReservationsHref = (
     params.set("q", search);
   }
 
+  if (page > 1) {
+    params.set("page", String(page));
+  }
+
   const query = params.toString();
   return query ? `/reservations?${query}` : "/reservations";
 };
@@ -39,6 +81,7 @@ interface ReservationsPageProps {
   searchParams: Promise<{
     sort?: string | string[];
     q?: string | string[];
+    page?: string | string[];
   }>;
 }
 
@@ -57,10 +100,34 @@ const ReservationsPage = async ({
   const trimmedQuery = rawQuery?.trim() ?? "";
   const searchParam = trimmedQuery || undefined;
 
-  const reservations = await getAllReservations(
-    sortOption as "newest" | "oldest",
-    searchParam,
-  );
+  const rawPage = Array.isArray(resolvedParams.page)
+    ? resolvedParams.page[0]
+    : resolvedParams.page;
+  const parsedPage = Number.parseInt(rawPage ?? "1", 10);
+  const requestedPage =
+    Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+
+  const {
+    items: reservations,
+    totalCount,
+    totalPages,
+    currentPage,
+  } = await getPaginatedReservations({
+    sort: sortOption as "newest" | "oldest",
+    search: searchParam,
+    page: requestedPage,
+    pageSize: ITEMS_PER_PAGE,
+  });
+
+  const pageNumbers = getPageNumbers(currentPage, totalPages);
+  const startItem =
+    totalCount === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
+  const endItem =
+    totalCount === 0
+      ? 0
+      : (currentPage - 1) * ITEMS_PER_PAGE + reservations.length;
+  const hasPreviousPage = currentPage > 1;
+  const hasNextPage = currentPage < totalPages;
 
   return (
     <main className="flex-1 min-w-0 w-full p-4 sm:p-6 lg:p-8 xl:p-10 flex flex-col overflow-x-hidden">
@@ -244,32 +311,84 @@ const ReservationsPage = async ({
         </div>
 
         {/* Pagination */}
-        <div className="p-4 sm:p-6 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 border-t border-[#2A2419] bg-[#1D1912]/50 rounded-b-2xl sm:rounded-b-3xl">
+        <footer className="p-4 sm:p-6 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 border-t border-[#2A2419] bg-[#1D1912]/50 rounded-b-2xl sm:rounded-b-3xl">
 
-          <p className="text-xs text-light text-center sm:text-left">
-            Showing 1 to 5 of 42 reservations
+          <p className="text-xs text-light text-center sm:text-left whitespace-nowrap">
+            {totalCount === 0
+              ? "Showing 0 reservations"
+              : `Showing ${startItem} to ${endItem} of ${totalCount} ${totalCount === 1 ? "reservation" : "reservations"}`}
           </p>
 
-          <div className="flex items-center justify-center gap-1 sm:gap-2">
-            <button
-              aria-label="Previous page"
-              className="p-2 rounded-full hover:bg-[#231F16] text-light transition-colors"
-            >
-              <ChevronLeft size={18} />
-            </button>
+          <nav
+            aria-label="Reservations pagination"
+            className="flex items-center justify-center gap-1 sm:gap-2 overflow-x-auto max-w-full"
+          >
+            {hasPreviousPage ? (
+              <Link
+                href={buildReservationsHref(
+                  sortOption,
+                  searchParam,
+                  currentPage - 1,
+                )}
+                aria-label="Previous page"
+                className="p-2 rounded-full hover:bg-[#231F16] text-light hover:text-white transition-colors shrink-0"
+              >
+                <ChevronLeft size={18} />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled
+                aria-label="Previous page"
+                className="p-2 rounded-full text-light/40 cursor-not-allowed shrink-0"
+              >
+                <ChevronLeft size={18} />
+              </button>
+            )}
 
-            <PageButton active>1</PageButton>
-            <PageButton>2</PageButton>
-            <PageButton>3</PageButton>
+            {pageNumbers.map((page, index) =>
+              page === "ellipsis" ? (
+                <span
+                  key={`ellipsis-${index}`}
+                  className="text-light px-1 sm:px-2 text-sm select-none"
+                >
+                  ...
+                </span>
+              ) : (
+                <PageButton
+                  key={page}
+                  href={buildReservationsHref(sortOption, searchParam, page)}
+                  active={page === currentPage}
+                >
+                  {page}
+                </PageButton>
+              ),
+            )}
 
-            <button
-              aria-label="Next page"
-              className="p-2 rounded-full hover:bg-[#231F16] text-light transition-colors"
-            >
-              <ChevronRight size={18} />
-            </button>
-          </div>
-        </div>
+            {hasNextPage ? (
+              <Link
+                href={buildReservationsHref(
+                  sortOption,
+                  searchParam,
+                  currentPage + 1,
+                )}
+                aria-label="Next page"
+                className="p-2 rounded-full hover:bg-[#231F16] text-light hover:text-white transition-colors shrink-0"
+              >
+                <ChevronRight size={18} />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled
+                aria-label="Next page"
+                className="p-2 rounded-full text-light/40 cursor-not-allowed shrink-0"
+              >
+                <ChevronRight size={18} />
+              </button>
+            )}
+          </nav>
+        </footer>
       </div>
     </main>
   );

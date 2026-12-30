@@ -116,6 +116,45 @@ export const getAllReservations = async (
   return reservations;
 };
 
+export const getPaginatedReservations = async ({
+  sort = "newest",
+  search,
+  page = 1,
+  pageSize = 6,
+}: {
+  sort?: "newest" | "oldest";
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}) => {
+  const where = buildReservationWhere(search);
+  const safePageSize =
+    Number.isFinite(pageSize) && pageSize > 0 ? Math.floor(pageSize) : 6;
+  const totalCount = await prisma.reservation.count({ where });
+  const totalPages = Math.max(1, Math.ceil(totalCount / safePageSize));
+  const safePage =
+    Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
+  const currentPage = Math.min(safePage, totalPages);
+
+  const items = await prisma.reservation.findMany({
+    where,
+    orderBy:
+      sort === "newest"
+        ? [{ date: "desc" }, { id: "desc" }]
+        : [{ date: "asc" }, { id: "asc" }],
+    skip: (currentPage - 1) * safePageSize,
+    take: safePageSize,
+  });
+
+  return {
+    items,
+    totalCount,
+    totalPages,
+    currentPage,
+    pageSize: safePageSize,
+  };
+};
+
 export const getLatestReservations = async () => {
   const reservations = await prisma.reservation.findMany({
     orderBy: {
