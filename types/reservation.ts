@@ -7,3 +7,14 @@ export type Reservation = {
   phone: string;
   status: string;
 };
+
+export type ReservationSortField =
+  | "date"
+  | "name"
+  | "phone"
+  | "time"
+  | "guests"
+  | "status"
+  | "updatedAt";
+
+export type ReservationSortOrder = "asc" | "desc";

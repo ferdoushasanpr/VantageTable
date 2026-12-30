@@ -6,13 +6,20 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
 } from "lucide-react";
 import PageButton from "@/components/pagebutton";
 import StatusBadge from "@/components/status-badge";
 import ReservationSearch from "@/components/reservation/reservation-search";
 import { getPaginatedReservations } from "@/actions/reserve";
 import { getNameInitial } from "@/utilities/nameInitial";
-import { Reservation } from "@/types/reservation";
+import {
+  Reservation,
+  ReservationSortField,
+  ReservationSortOrder,
+} from "@/types/reservation";
 import EditButton from "@/components/buttons/edit-button";
 import DeleteButton from "@/components/buttons/delete-button";
 import Link from "next/link";
@@ -54,15 +61,55 @@ const getPageNumbers = (
   ];
 };
 
+const DEFAULT_SORT_FIELD: ReservationSortField = "date";
+const DEFAULT_SORT_ORDER: ReservationSortOrder = "desc";
+
+const SORT_FIELD_MAP: Record<string, ReservationSortField> = {
+  date: "date",
+  newest: "date",
+  oldest: "date",
+  name: "name",
+  phone: "phone",
+  time: "time",
+  guests: "guests",
+  status: "status",
+  updatedat: "updatedAt",
+  recent: "updatedAt",
+};
+
+const INITIAL_SORT_ORDER: Record<ReservationSortField, ReservationSortOrder> = {
+  date: "desc",
+  name: "asc",
+  phone: "asc",
+  time: "asc",
+  guests: "asc",
+  status: "asc",
+  updatedAt: "desc",
+};
+
+const SORTABLE_COLUMNS: ReadonlyArray<{
+  label: string;
+  field: Exclude<ReservationSortField, "updatedAt">;
+}> = [
+  { label: "Customer Name", field: "name" },
+  { label: "Phone", field: "phone" },
+  { label: "Date", field: "date" },
+  { label: "Time", field: "time" },
+  { label: "Guests", field: "guests" },
+  { label: "Status", field: "status" },
+];
+
 const buildReservationsHref = (
-  sort: string,
-  search: string | undefined,
+  sortBy: ReservationSortField = DEFAULT_SORT_FIELD,
+  sortOrder: ReservationSortOrder = DEFAULT_SORT_ORDER,
+  search?: string,
   page = 1,
 ): string => {
   const params = new URLSearchParams();
 
-  if (sort && sort !== "newest") {
-    params.set("sort", sort);
+  if (sortBy !== DEFAULT_SORT_FIELD || sortOrder !== DEFAULT_SORT_ORDER) {
+    params.set("sort", sortBy);
+    params.set("order", sortOrder);
   }
 
   if (search) {
@@ -80,6 +127,7 @@ const buildReservationsHref = (
 interface ReservationsPageProps {
   searchParams: Promise<{
     sort?: string | string[];
+    order?: string | string[];
     q?: string | string[];
     page?: string | string[];
   }>;
@@ -92,7 +140,20 @@ const ReservationsPage = async ({
   const rawSort = Array.isArray(resolvedParams.sort)
     ? resolvedParams.sort[0]
     : resolvedParams.sort;
-  const sortOption = rawSort?.trim() || "newest";
+  const normalizedSort = rawSort?.trim().toLowerCase() ?? "";
+  const sortBy: ReservationSortField =
+    SORT_FIELD_MAP[normalizedSort] ?? DEFAULT_SORT_FIELD;
+
+  const rawOrder = Array.isArray(resolvedParams.order)
+    ? resolvedParams.order[0]
+    : resolvedParams.order;
+  const normalizedOrder = rawOrder?.trim().toLowerCase() ?? "";
+  const sortOrder: ReservationSortOrder =
+    normalizedOrder === "asc" || normalizedOrder === "desc"
+      ? normalizedOrder
+      : normalizedSort === "oldest"
+        ? "asc"
+        : INITIAL_SORT_ORDER[sortBy];
 
   const rawQuery = Array.isArray(resolvedParams.q)
     ? resolvedParams.q[0]
@@ -113,7 +174,8 @@ const ReservationsPage = async ({
     totalPages,
     currentPage,
   } = await getPaginatedReservations({
-    sort: sortOption as "newest" | "oldest",
+    sortBy,
+    sortOrder,
     search: searchParam,
     page: requestedPage,
     pageSize: ITEMS_PER_PAGE,
@@ -186,22 +248,34 @@ const ReservationsPage = async ({
             <div className="hidden group-hover:block group-focus-within:block absolute right-0 mt-2 w-48 bg-[#1D1912] border border-[#2A2419] rounded-xl shadow-xl z-50 overflow-hidden">
               <div className="py-1">
                 <Link
-                  href={buildReservationsHref("newest", searchParam)}
-                  className="block px-4 py-2.5 text-sm text-[#E0D7C6] hover:bg-[#2A2419] hover:text-[#F5A623] transition-colors"
+                  href={buildReservationsHref("date", "desc", searchParam)}
+                  className={`block px-4 py-2.5 text-sm transition-colors hover:bg-[#2A2419] hover:text-[#F5A623] ${
+                    sortBy === "date" && sortOrder === "desc"
+                      ? "text-[#F5A623] font-semibold"
+                      : "text-[#E0D7C6]"
+                  }`}
                 >
                   Newest First
                 </Link>
 
                 <Link
-                  href={buildReservationsHref("oldest", searchParam)}
-                  className="block px-4 py-2.5 text-sm text-[#E0D7C6] hover:bg-[#2A2419] hover:text-[#F5A623] transition-colors"
+                  href={buildReservationsHref("date", "asc", searchParam)}
+                  className={`block px-4 py-2.5 text-sm transition-colors hover:bg-[#2A2419] hover:text-[#F5A623] ${
+                    sortBy === "date" && sortOrder === "asc"
+                      ? "text-[#F5A623] font-semibold"
+                      : "text-[#E0D7C6]"
+                  }`}
                 >
                   Oldest First
                 </Link>
 
                 <Link
-                  href={buildReservationsHref("recent", searchParam)}
-                  className="block px-4 py-2.5 text-sm text-[#E0D7C6] hover:bg-[#2A2419] hover:text-[#F5A623] transition-colors"
+                  href={buildReservationsHref("updatedAt", "desc", searchParam)}
+                  className={`block px-4 py-2.5 text-sm transition-colors hover:bg-[#2A2419] hover:text-[#F5A623] ${
+                    sortBy === "updatedAt"
+                      ? "text-[#F5A623] font-semibold"
+                      : "text-[#E0D7C6]"
+                  }`}
                 >
                   Most Recent Activity
                 </Link>
@@ -220,24 +294,56 @@ const ReservationsPage = async ({
 
             <thead>
               <tr className="border-b border-[#2A2419] text-white text-[11px] uppercase tracking-widest font-bold">
-                <th className="px-4 sm:px-6 lg:px-8 py-5 whitespace-nowrap">
-                  Customer Name
-                </th>
-                <th className="px-4 sm:px-6 lg:px-8 py-5 whitespace-nowrap">
-                  Phone
-                </th>
-                <th className="px-4 sm:px-6 lg:px-8 py-5 whitespace-nowrap">
-                  Date
-                </th>
-                <th className="px-4 sm:px-6 lg:px-8 py-5 whitespace-nowrap">
-                  Time
-                </th>
-                <th className="px-4 sm:px-6 lg:px-8 py-5 whitespace-nowrap">
-                  Guests
-                </th>
-                <th className="px-4 sm:px-6 lg:px-8 py-5 whitespace-nowrap">
-                  Status
-                </th>
+                {SORTABLE_COLUMNS.map(({ label, field }) => {
+                  const isActive = sortBy === field;
+                  const nextOrder: ReservationSortOrder = isActive
+                    ? sortOrder === "asc"
+                      ? "desc"
+                      : "asc"
+                    : INITIAL_SORT_ORDER[field];
+                  const href = buildReservationsHref(
+                    field,
+                    nextOrder,
+                    searchParam,
+                  );
+
+                  return (
+                    <th
+                      key={field}
+                      aria-sort={
+                        isActive
+                          ? sortOrder === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                      className="px-4 sm:px-6 lg:px-8 py-5 whitespace-nowrap"
+                    >
+                      <Link
+                        href={href}
+                        aria-label={`Sort by ${label} ${nextOrder === "asc" ? "ascending" : "descending"}`}
+                        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5A623] focus-visible:ring-offset-2 focus-visible:ring-offset-[#1D1912] ${
+                          isActive ? "text-primary" : "text-white"
+                        }`}
+                      >
+                        <span>{label}</span>
+                        {isActive ? (
+                          sortOrder === "asc" ? (
+                            <ArrowUp size={13} aria-hidden="true" />
+                          ) : (
+                            <ArrowDown size={13} aria-hidden="true" />
+                          )
+                        ) : (
+                          <ArrowUpDown
+                            size={13}
+                            className="opacity-60"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </Link>
+                    </th>
+                  );
+                })}
                 <th className="px-4 sm:px-6 lg:px-8 py-5 text-right whitespace-nowrap">
                   Actions
                 </th>
@@ -326,7 +432,8 @@ const ReservationsPage = async ({
             {hasPreviousPage ? (
               <Link
                 href={buildReservationsHref(
-                  sortOption,
+                  sortBy,
+                  sortOrder,
                   searchParam,
                   currentPage - 1,
                 )}
@@ -357,7 +464,12 @@ const ReservationsPage = async ({
               ) : (
                 <PageButton
                   key={page}
-                  href={buildReservationsHref(sortOption, searchParam, page)}
+                  href={buildReservationsHref(
+                    sortBy,
+                    sortOrder,
+                    searchParam,
+                    page,
+                  )}
                   active={page === currentPage}
                 >
                   {page}
@@ -368,7 +480,8 @@ const ReservationsPage = async ({
             {hasNextPage ? (
               <Link
                 href={buildReservationsHref(
-                  sortOption,
+                  sortBy,
+                  sortOrder,
                   searchParam,
                   currentPage + 1,
                 )}

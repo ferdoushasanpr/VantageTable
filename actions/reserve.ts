@@ -2,6 +2,10 @@
 
 import { Prisma, ReservationStatus } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import {
+  ReservationSortField,
+  ReservationSortOrder,
+} from "@/types/reservation";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -116,18 +120,46 @@ export const getAllReservations = async (
   return reservations;
 };
 
+const buildReservationOrderBy = (
+  sortBy: ReservationSortField = "date",
+  sortOrder: ReservationSortOrder = "desc",
+): Prisma.ReservationOrderByWithRelationInput[] => {
+  const safeOrder: ReservationSortOrder = sortOrder === "asc" ? "asc" : "desc";
+
+  switch (sortBy) {
+    case "name":
+      return [{ name: safeOrder }, { id: safeOrder }];
+    case "phone":
+      return [{ phone: safeOrder }, { id: safeOrder }];
+    case "time":
+      return [{ time: safeOrder }, { id: safeOrder }];
+    case "guests":
+      return [{ guests: safeOrder }, { id: safeOrder }];
+    case "status":
+      return [{ status: safeOrder }, { id: safeOrder }];
+    case "updatedAt":
+      return [{ updatedAt: safeOrder }, { id: safeOrder }];
+    case "date":
+    default:
+      return [{ date: safeOrder }, { id: safeOrder }];
+  }
+};
+
 export const getPaginatedReservations = async ({
-  sort = "newest",
+  sortBy = "date",
+  sortOrder = "desc",
   search,
   page = 1,
   pageSize = 6,
 }: {
-  sort?: "newest" | "oldest";
+  sortBy?: ReservationSortField;
+  sortOrder?: ReservationSortOrder;
   search?: string;
   page?: number;
   pageSize?: number;
 }) => {
   const where = buildReservationWhere(search);
+  const orderBy = buildReservationOrderBy(sortBy, sortOrder);
   const safePageSize =
     Number.isFinite(pageSize) && pageSize > 0 ? Math.floor(pageSize) : 6;
   const totalCount = await prisma.reservation.count({ where });
@@ -138,10 +170,7 @@ export const getPaginatedReservations = async ({
 
   const items = await prisma.reservation.findMany({
     where,
-    orderBy:
-      sort === "newest"
-        ? [{ date: "desc" }, { id: "desc" }]
-        : [{ date: "asc" }, { id: "asc" }],
+    orderBy,
     skip: (currentPage - 1) * safePageSize,
     take: safePageSize,
   });
