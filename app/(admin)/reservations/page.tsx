@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import {
   Users,
   Search,
@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import PageButton from "@/components/pagebutton";
 import StatusBadge from "@/components/status-badge";
+import ReservationSearch from "@/components/reservation/reservation-search";
 import { getAllReservations } from "@/actions/reserve";
 import { getNameInitial } from "@/utilities/nameInitial";
 import { Reservation } from "@/types/reservation";
@@ -16,16 +17,49 @@ import EditButton from "@/components/buttons/edit-button";
 import DeleteButton from "@/components/buttons/delete-button";
 import Link from "next/link";
 
+const buildReservationsHref = (
+  sort: string,
+  search: string | undefined,
+): string => {
+  const params = new URLSearchParams();
+
+  if (sort && sort !== "newest") {
+    params.set("sort", sort);
+  }
+
+  if (search) {
+    params.set("q", search);
+  }
+
+  const query = params.toString();
+  return query ? `/reservations?${query}` : "/reservations";
+};
+
+interface ReservationsPageProps {
+  searchParams: Promise<{
+    sort?: string | string[];
+    q?: string | string[];
+  }>;
+}
+
 const ReservationsPage = async ({
   searchParams,
-}: {
-  searchParams: Promise<{ sort?: string }>;
-}): Promise<React.ReactNode> => {
+}: ReservationsPageProps): Promise<React.ReactNode> => {
   const resolvedParams = await searchParams;
-  const sortOption = resolvedParams.sort || "newest";
+  const rawSort = Array.isArray(resolvedParams.sort)
+    ? resolvedParams.sort[0]
+    : resolvedParams.sort;
+  const sortOption = rawSort?.trim() || "newest";
+
+  const rawQuery = Array.isArray(resolvedParams.q)
+    ? resolvedParams.q[0]
+    : resolvedParams.q;
+  const trimmedQuery = rawQuery?.trim() ?? "";
+  const searchParam = trimmedQuery || undefined;
 
   const reservations = await getAllReservations(
     sortOption as "newest" | "oldest",
+    searchParam,
   );
 
   return (
@@ -47,17 +81,26 @@ const ReservationsPage = async ({
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-end gap-3 mb-6 sm:mb-8">
 
         {/* Search */}
-        <div className="relative w-full lg:w-80">
-          <Search
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-light"
-            size={18}
-          />
-          <input
-            type="text"
-            placeholder="Search customer, phone or status..."
-            className="bg-[#1D1912] border border-[#2A2419] rounded-xl py-3 pl-12 pr-4 w-full text-sm text-white focus:outline-none focus:border-[#F5A623] transition-colors"
-          />
-        </div>
+        <Suspense
+          fallback={
+            <div className="relative w-full lg:w-80">
+              <Search
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-light"
+                size={18}
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                defaultValue={trimmedQuery}
+                placeholder="Search customer, phone or status..."
+                aria-label="Search reservations"
+                className="bg-[#1D1912] border border-[#2A2419] rounded-xl py-3 pl-12 pr-10 w-full text-sm text-white focus:outline-none focus:border-[#F5A623] transition-colors"
+              />
+            </div>
+          }
+        >
+          <ReservationSearch initialQuery={trimmedQuery} />
+        </Suspense>
 
         {/* Filter and Sort */}
         <div className="grid grid-cols-2 sm:flex gap-3 w-full lg:w-auto">
@@ -76,21 +119,21 @@ const ReservationsPage = async ({
             <div className="hidden group-hover:block group-focus-within:block absolute right-0 mt-2 w-48 bg-[#1D1912] border border-[#2A2419] rounded-xl shadow-xl z-50 overflow-hidden">
               <div className="py-1">
                 <Link
-                  href="?sort=newest"
+                  href={buildReservationsHref("newest", searchParam)}
                   className="block px-4 py-2.5 text-sm text-[#E0D7C6] hover:bg-[#2A2419] hover:text-[#F5A623] transition-colors"
                 >
                   Newest First
                 </Link>
 
                 <Link
-                  href="?sort=oldest"
+                  href={buildReservationsHref("oldest", searchParam)}
                   className="block px-4 py-2.5 text-sm text-[#E0D7C6] hover:bg-[#2A2419] hover:text-[#F5A623] transition-colors"
                 >
                   Oldest First
                 </Link>
 
                 <Link
-                  href="?sort=recent"
+                  href={buildReservationsHref("recent", searchParam)}
                   className="block px-4 py-2.5 text-sm text-[#E0D7C6] hover:bg-[#2A2419] hover:text-[#F5A623] transition-colors"
                 >
                   Most Recent Activity
@@ -190,7 +233,9 @@ const ReservationsPage = async ({
                     colSpan={7}
                     className="px-4 py-12 text-center text-light text-sm"
                   >
-                    No reservations found.
+                    {searchParam
+                      ? `No reservations found matching "${searchParam}".`
+                      : "No reservations found."}
                   </td>
                 </tr>
               )}

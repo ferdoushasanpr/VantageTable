@@ -1,6 +1,6 @@
 "use server";
 
-import { ReservationStatus } from "@/app/generated/prisma/client";
+import { Prisma, ReservationStatus } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -71,8 +71,43 @@ export const reservationInputHandler = async (
   redirect("/bookings");
 };
 
-export const getAllReservations = async (type: "newest" | "oldest") => {
+const RESERVATION_STATUSES: readonly ReservationStatus[] =
+  Object.values(ReservationStatus);
+
+const buildReservationWhere = (
+  search?: string,
+): Prisma.ReservationWhereInput | undefined => {
+  const trimmedSearch = search?.trim();
+
+  if (!trimmedSearch) {
+    return undefined;
+  }
+
+  const normalizedSearch = trimmedSearch.toLowerCase();
+  const matchingStatuses = RESERVATION_STATUSES.filter((status) =>
+    status.includes(normalizedSearch),
+  );
+
+  const conditions: Prisma.ReservationWhereInput[] = [
+    { name: { contains: trimmedSearch, mode: "insensitive" } },
+    { phone: { contains: trimmedSearch, mode: "insensitive" } },
+  ];
+
+  if (matchingStatuses.length > 0) {
+    conditions.push({ status: { in: matchingStatuses } });
+  }
+
+  return { OR: conditions };
+};
+
+export const getAllReservations = async (
+  type: "newest" | "oldest",
+  search?: string,
+) => {
+  const where = buildReservationWhere(search);
+
   const reservations = await prisma.reservation.findMany({
+    where,
     orderBy: {
       date: type === "newest" ? "desc" : "asc",
     },
