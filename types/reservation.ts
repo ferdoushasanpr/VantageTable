@@ -8,6 +8,14 @@ export type Reservation = {
   status: string;
 };
 
+export type ReservationStatusValue =
+  | "pending"
+  | "confirmed"
+  | "cancelled"
+  | "arrived";
+
+export type ReservationDateFilter = "today" | "upcoming" | "past";
+
 export type ReservationSortField =
   | "date"
   | "name"

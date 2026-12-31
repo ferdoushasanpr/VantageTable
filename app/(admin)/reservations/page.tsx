@@ -12,14 +12,18 @@ import {
 } from "lucide-react";
 import PageButton from "@/components/pagebutton";
 import StatusBadge from "@/components/status-badge";
+import ReservationFilter from "@/components/reservation/reservation-filter";
 import ReservationSearch from "@/components/reservation/reservation-search";
 import { getPaginatedReservations } from "@/actions/reserve";
 import { getNameInitial } from "@/utilities/nameInitial";
 import {
   Reservation,
+  ReservationDateFilter,
   ReservationSortField,
   ReservationSortOrder,
+  ReservationStatusValue,
 } from "@/types/reservation";
+import { ReservationStatus } from "@/app/generated/prisma/client";
 import EditButton from "@/components/buttons/edit-button";
 import DeleteButton from "@/components/buttons/delete-button";
 import Link from "next/link";
@@ -99,11 +103,26 @@ const SORTABLE_COLUMNS: ReadonlyArray<{
   { label: "Status", field: "status" },
 ];
 
+const STATUS_FILTER_MAP: Record<string, ReservationStatus> = {
+  pending: ReservationStatus.pending,
+  confirmed: ReservationStatus.confirmed,
+  cancelled: ReservationStatus.cancelled,
+  arrived: ReservationStatus.arrived,
+};
+
+const DATE_FILTER_MAP: Record<string, ReservationDateFilter> = {
+  today: "today",
+  upcoming: "upcoming",
+  past: "past",
+};
+
 const buildReservationsHref = (
   sortBy: ReservationSortField = DEFAULT_SORT_FIELD,
   sortOrder: ReservationSortOrder = DEFAULT_SORT_ORDER,
   search?: string,
   page = 1,
+  status?: ReservationStatusValue,
+  dateRange?: ReservationDateFilter,
 ): string => {
   const params = new URLSearchParams();
 
@@ -114,6 +133,14 @@ const buildReservationsHref = (
 
   if (search) {
     params.set("q", search);
+  }
+
+  if (status) {
+    params.set("status", status);
+  }
+
+  if (dateRange) {
+    params.set("date", dateRange);
   }
 
   if (page > 1) {
@@ -130,6 +157,8 @@ interface ReservationsPageProps {
     order?: string | string[];
     q?: string | string[];
     page?: string | string[];
+    status?: string | string[];
+    date?: string | string[];
   }>;
 }
 
@@ -161,6 +190,18 @@ const ReservationsPage = async ({
   const trimmedQuery = rawQuery?.trim() ?? "";
   const searchParam = trimmedQuery || undefined;
 
+  const rawStatus = Array.isArray(resolvedParams.status)
+    ? resolvedParams.status[0]
+    : resolvedParams.status;
+  const normalizedStatus = rawStatus?.trim().toLowerCase() ?? "";
+  const statusParam = STATUS_FILTER_MAP[normalizedStatus];
+
+  const rawDate = Array.isArray(resolvedParams.date)
+    ? resolvedParams.date[0]
+    : resolvedParams.date;
+  const normalizedDate = rawDate?.trim().toLowerCase() ?? "";
+  const dateRangeParam = DATE_FILTER_MAP[normalizedDate];
+
   const rawPage = Array.isArray(resolvedParams.page)
     ? resolvedParams.page[0]
     : resolvedParams.page;
@@ -177,6 +218,8 @@ const ReservationsPage = async ({
     sortBy,
     sortOrder,
     search: searchParam,
+    status: statusParam,
+    dateRange: dateRangeParam,
     page: requestedPage,
     pageSize: ITEMS_PER_PAGE,
   });
@@ -234,10 +277,19 @@ const ReservationsPage = async ({
         {/* Filter and Sort */}
         <div className="grid grid-cols-2 sm:flex gap-3 w-full lg:w-auto">
 
-          <button className="bg-[#1D1912] text-[#E0D7C6] border border-[#2A2419] px-3 sm:px-4 py-3 rounded-xl text-sm flex items-center justify-center gap-2 hover:border-[#F5A623] transition-colors">
-            <Filter size={16} />
-            Filter
-          </button>
+          <Suspense
+            fallback={
+              <button
+                type="button"
+                className="bg-[#1D1912] text-[#E0D7C6] border border-[#2A2419] px-3 sm:px-4 py-3 rounded-xl text-sm flex items-center justify-center gap-2"
+              >
+                <Filter size={16} />
+                Filter
+              </button>
+            }
+          >
+            <ReservationFilter />
+          </Suspense>
 
           <div className="relative group">
             <button className="bg-[#1D1912] text-[#E0D7C6] border border-[#2A2419] px-3 sm:px-4 py-3 rounded-xl text-sm flex items-center justify-center gap-2 hover:border-[#F5A623] transition-colors w-full whitespace-nowrap">
@@ -248,7 +300,14 @@ const ReservationsPage = async ({
             <div className="hidden group-hover:block group-focus-within:block absolute right-0 mt-2 w-48 bg-[#1D1912] border border-[#2A2419] rounded-xl shadow-xl z-50 overflow-hidden">
               <div className="py-1">
                 <Link
-                  href={buildReservationsHref("date", "desc", searchParam)}
+                  href={buildReservationsHref(
+                    "date",
+                    "desc",
+                    searchParam,
+                    1,
+                    statusParam,
+                    dateRangeParam,
+                  )}
                   className={`block px-4 py-2.5 text-sm transition-colors hover:bg-[#2A2419] hover:text-[#F5A623] ${
                     sortBy === "date" && sortOrder === "desc"
                       ? "text-[#F5A623] font-semibold"
@@ -259,7 +318,14 @@ const ReservationsPage = async ({
                 </Link>
 
                 <Link
-                  href={buildReservationsHref("date", "asc", searchParam)}
+                  href={buildReservationsHref(
+                    "date",
+                    "asc",
+                    searchParam,
+                    1,
+                    statusParam,
+                    dateRangeParam,
+                  )}
                   className={`block px-4 py-2.5 text-sm transition-colors hover:bg-[#2A2419] hover:text-[#F5A623] ${
                     sortBy === "date" && sortOrder === "asc"
                       ? "text-[#F5A623] font-semibold"
@@ -270,7 +336,14 @@ const ReservationsPage = async ({
                 </Link>
 
                 <Link
-                  href={buildReservationsHref("updatedAt", "desc", searchParam)}
+                  href={buildReservationsHref(
+                    "updatedAt",
+                    "desc",
+                    searchParam,
+                    1,
+                    statusParam,
+                    dateRangeParam,
+                  )}
                   className={`block px-4 py-2.5 text-sm transition-colors hover:bg-[#2A2419] hover:text-[#F5A623] ${
                     sortBy === "updatedAt"
                       ? "text-[#F5A623] font-semibold"
@@ -305,6 +378,9 @@ const ReservationsPage = async ({
                     field,
                     nextOrder,
                     searchParam,
+                    1,
+                    statusParam,
+                    dateRangeParam,
                   );
 
                   return (
@@ -406,9 +482,19 @@ const ReservationsPage = async ({
                     colSpan={7}
                     className="px-4 py-12 text-center text-light text-sm"
                   >
-                    {searchParam
-                      ? `No reservations found matching "${searchParam}".`
-                      : "No reservations found."}
+                    <p>
+                      {searchParam || statusParam || dateRangeParam
+                        ? "No reservations found matching your current search or filters."
+                        : "No reservations found."}
+                    </p>
+                    {(searchParam || statusParam || dateRangeParam) && (
+                      <Link
+                        href={buildReservationsHref(sortBy, sortOrder)}
+                        className="inline-block mt-3 text-xs font-semibold text-primary hover:underline"
+                      >
+                        Reset search &amp; filters
+                      </Link>
+                    )}
                   </td>
                 </tr>
               )}
@@ -436,6 +522,8 @@ const ReservationsPage = async ({
                   sortOrder,
                   searchParam,
                   currentPage - 1,
+                  statusParam,
+                  dateRangeParam,
                 )}
                 aria-label="Previous page"
                 className="p-2 rounded-full hover:bg-[#231F16] text-light hover:text-white transition-colors shrink-0"
@@ -469,6 +557,8 @@ const ReservationsPage = async ({
                     sortOrder,
                     searchParam,
                     page,
+                    statusParam,
+                    dateRangeParam,
                   )}
                   active={page === currentPage}
                 >
@@ -484,6 +574,8 @@ const ReservationsPage = async ({
                   sortOrder,
                   searchParam,
                   currentPage + 1,
+                  statusParam,
+                  dateRangeParam,
                 )}
                 aria-label="Next page"
                 className="p-2 rounded-full hover:bg-[#231F16] text-light hover:text-white transition-colors shrink-0"

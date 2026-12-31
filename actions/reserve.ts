@@ -3,6 +3,7 @@
 import { Prisma, ReservationStatus } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
+  ReservationDateFilter,
   ReservationSortField,
   ReservationSortOrder,
 } from "@/types/reservation";
@@ -78,37 +79,80 @@ export const reservationInputHandler = async (
 const RESERVATION_STATUSES: readonly ReservationStatus[] =
   Object.values(ReservationStatus);
 
-const buildReservationWhere = (
-  search?: string,
-): Prisma.ReservationWhereInput | undefined => {
+const buildDateRangeCondition = (
+  dateRange: ReservationDateFilter,
+): Prisma.ReservationWhereInput => {
+  const now = new Date();
+  const startOfToday = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
+  );
+  const startOfTomorrow = new Date(startOfToday);
+  startOfTomorrow.setUTCDate(startOfTomorrow.getUTCDate() + 1);
+
+  switch (dateRange) {
+    case "today":
+      return { date: { gte: startOfToday, lt: startOfTomorrow } };
+    case "upcoming":
+      return { date: { gte: startOfToday } };
+    case "past":
+      return { date: { lt: startOfToday } };
+  }
+};
+
+const buildReservationWhere = ({
+  search,
+  status,
+  dateRange,
+}: {
+  search?: string;
+  status?: ReservationStatus;
+  dateRange?: ReservationDateFilter;
+}): Prisma.ReservationWhereInput | undefined => {
+  const conditions: Prisma.ReservationWhereInput[] = [];
   const trimmedSearch = search?.trim();
 
-  if (!trimmedSearch) {
+  if (trimmedSearch) {
+    const normalizedSearch = trimmedSearch.toLowerCase();
+    const matchingStatuses = RESERVATION_STATUSES.filter((item) =>
+      item.includes(normalizedSearch),
+    );
+
+    const searchConditions: Prisma.ReservationWhereInput[] = [
+      { name: { contains: trimmedSearch, mode: "insensitive" } },
+      { phone: { contains: trimmedSearch, mode: "insensitive" } },
+    ];
+
+    if (matchingStatuses.length > 0) {
+      searchConditions.push({ status: { in: matchingStatuses } });
+    }
+
+    conditions.push({ OR: searchConditions });
+  }
+
+  if (status) {
+    conditions.push({ status });
+  }
+
+  if (dateRange) {
+    conditions.push(buildDateRangeCondition(dateRange));
+  }
+
+  if (conditions.length === 0) {
     return undefined;
   }
 
-  const normalizedSearch = trimmedSearch.toLowerCase();
-  const matchingStatuses = RESERVATION_STATUSES.filter((status) =>
-    status.includes(normalizedSearch),
-  );
-
-  const conditions: Prisma.ReservationWhereInput[] = [
-    { name: { contains: trimmedSearch, mode: "insensitive" } },
-    { phone: { contains: trimmedSearch, mode: "insensitive" } },
-  ];
-
-  if (matchingStatuses.length > 0) {
-    conditions.push({ status: { in: matchingStatuses } });
+  if (conditions.length === 1) {
+    return conditions[0];
   }
 
-  return { OR: conditions };
+  return { AND: conditions };
 };
 
 export const getAllReservations = async (
   type: "newest" | "oldest",
   search?: string,
 ) => {
-  const where = buildReservationWhere(search);
+  const where = buildReservationWhere({ search });
 
   const reservations = await prisma.reservation.findMany({
     where,
@@ -149,16 +193,20 @@ export const getPaginatedReservations = async ({
   sortBy = "date",
   sortOrder = "desc",
   search,
+  status,
+  dateRange,
   page = 1,
   pageSize = 6,
 }: {
   sortBy?: ReservationSortField;
   sortOrder?: ReservationSortOrder;
   search?: string;
+  status?: ReservationStatus;
+  dateRange?: ReservationDateFilter;
   page?: number;
   pageSize?: number;
 }) => {
-  const where = buildReservationWhere(search);
+  const where = buildReservationWhere({ search, status, dateRange });
   const orderBy = buildReservationOrderBy(sortBy, sortOrder);
   const safePageSize =
     Number.isFinite(pageSize) && pageSize > 0 ? Math.floor(pageSize) : 6;
