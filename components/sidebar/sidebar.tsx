@@ -65,7 +65,7 @@ export default function Sidebar(): React.ReactNode {
       <aside
         className={`
           fixed md:sticky top-0 left-0 z-40
-          h-screen bg-[#1a1610]
+          h-screen shrink-0 overflow-y-auto bg-[#1a1610]
           flex flex-col
           border-r border-stone-800/50
           p-4 sm:p-6
