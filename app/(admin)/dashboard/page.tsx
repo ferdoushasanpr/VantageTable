@@ -7,18 +7,23 @@ import {
 } from "@/actions/reserve";
 import Link from "next/link";
 import { Reservation } from "@/types/reservation";
-import { getCountFoods } from "@/actions/menu";
+import { getCountFoods, getLatestFoods } from "@/actions/menu";
+import Image from "next/image";
 
 const DashboardPage = async (): Promise<React.ReactNode> => {
-  const reservations = await getLatestReservations();
+  const [reservations, foods, totalReservationsCountData, totalFoods] =
+    await Promise.all([
+      getLatestReservations(),
+      getLatestFoods(),
+      getCountReservations(),
+      getCountFoods(),
+    ]);
 
-  const totalReservationsCountData = await getCountReservations();
   const totalReservations = totalReservationsCountData.totalReservations;
   const totalPendingReservations =
     totalReservationsCountData.totalPendingReservations;
   const totalConfirmedGuests =
     totalReservationsCountData.totalConfirmedGuests;
-  const totalFoods = await getCountFoods();
 
   return (
     <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-8">
@@ -74,6 +79,110 @@ const DashboardPage = async (): Promise<React.ReactNode> => {
           title="Pending Requests"
           value={`${totalPendingReservations}`}
         />
+      </section>
+
+      {/* Recent Foods */}
+      <section className="mb-8 min-w-0 overflow-hidden rounded-2xl border border-stone-800/50 bg-[#1a1610] p-4 sm:rounded-3xl sm:p-6 xl:mb-10">
+        <div className="mb-6 flex flex-col gap-3 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
+          <h3 className="text-lg font-bold sm:text-xl">
+            Top 6 Recent Foods
+          </h3>
+
+          <Link
+            href="/menulist"
+            className="w-fit text-sm font-medium text-primary hover:underline"
+          >
+            View All Foods
+          </Link>
+        </div>
+
+        {/* Responsive Table */}
+        <div className="w-full overflow-x-auto">
+          <table className="w-full min-w-[650px] text-left">
+            <thead>
+              <tr className="border-b border-stone-800 text-[11px] uppercase tracking-widest text-stone-500">
+                <th className="whitespace-nowrap pb-4 font-medium">
+                  Food Name
+                </th>
+                <th className="whitespace-nowrap pb-4 font-medium">
+                  Category
+                </th>
+                <th className="whitespace-nowrap pb-4 font-medium">
+                  Price
+                </th>
+                <th className="whitespace-nowrap pb-4 font-medium">
+                  Added
+                </th>
+                <th className="whitespace-nowrap pb-4 text-right font-medium">
+                  Status
+                </th>
+              </tr>
+            </thead>
+
+            <tbody className="divide-y divide-stone-800/50">
+              {foods.map((food) => (
+                <tr
+                  key={food.id}
+                  className="group transition-colors hover:bg-stone-800/20"
+                >
+                  <td className="whitespace-nowrap py-4">
+                    <div className="flex items-center gap-3">
+                      <Image
+                        src={food.image}
+                        width={32}
+                        height={32}
+                        alt={food.name}
+                        className="h-8 w-8 shrink-0 rounded-lg object-cover border border-stone-800"
+                      />
+                      <span className="text-sm font-semibold">
+                        {food.name}
+                      </span>
+                    </div>
+                  </td>
+
+                  <td className="whitespace-nowrap py-4 text-sm text-stone-400">
+                    <span className="rounded-md bg-[#241e15] px-2 py-1">
+                      {food.cat}
+                    </span>
+                  </td>
+
+                  <td className="whitespace-nowrap py-4 text-sm font-semibold text-primary">
+                    ${food.price}
+                  </td>
+
+                  <td className="whitespace-nowrap py-4 text-sm text-stone-400">
+                    {new Date(food.createdAt).toLocaleDateString()}
+                  </td>
+
+                  <td className="whitespace-nowrap py-4 text-right text-[11px] font-bold tracking-tighter">
+                    <span
+                      className={
+                        food.status ? "text-green-500" : "text-red-500"
+                      }
+                    >
+                      {food.status ? "In Stock" : "Out of Stock"}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+
+              {foods.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="py-10 text-center text-sm text-stone-500"
+                  >
+                    No recent foods found.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <p className="mt-3 text-xs text-stone-600 sm:hidden">
+          Swipe horizontally to view all food details.
+        </p>
       </section>
 
       {/* Recent Reservations */}

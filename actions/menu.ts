@@ -304,6 +304,17 @@ export const getCountFoods = async () => {
   return totalFoods.toString();
 };
 
+export const getLatestFoods = async () => {
+  const foods = await prisma.food.findMany({
+    orderBy: {
+      createdAt: "desc",
+    },
+    take: 6,
+  });
+
+  return foods;
+};
+
 export const deleteMenu = async (id: number) => {
   const food = await prisma.food.delete({
     where: { id },
